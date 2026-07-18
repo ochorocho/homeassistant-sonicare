@@ -1,0 +1,35 @@
+name: Philips Sonicare BLE Bridge
+version: "0.1.0"
+slug: sonicare
+description: >-
+  Connects a Philips Sonicare toothbrush over Bluetooth LE and pushes presence,
+  RSSI and battery to Home Assistant via the Core REST API.
+url: https://github.com/jochenroth/homeassistant-sonicare/tree/main/sonicare
+arch:
+  - aarch64
+  - amd64
+  - armv7
+  - armhf
+  - i386
+init: false
+startup: application
+boot: auto
+# BlueZ / D-Bus access on the host is required for bleak to scan and connect.
+host_dbus: true
+# Enables http://supervisor/core/api and injects SUPERVISOR_TOKEN so the add-on
+# can push entity states directly to Home Assistant Core.
+homeassistant_api: true
+options:
+  mac: ""
+  scan_interval: 30
+  entity_prefix: sonicare
+  connect_for_battery: false
+  debug_gatt_dump: false
+  log_level: info
+schema:
+  mac: "str?"
+  scan_interval: "int(5,3600)"
+  entity_prefix: "str"
+  connect_for_battery: "bool"
+  debug_gatt_dump: "bool"
+  log_level: "list(trace|debug|info|notice|warning|error|fatal)"
