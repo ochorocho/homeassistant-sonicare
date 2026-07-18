@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- Read the battery before the optional GATT dump, while the BLE link is freshest.
+- Distinguish a genuinely absent Battery Level characteristic from a read that
+  failed because the handle dropped the connection after service discovery (the
+  old "not available" message was misleading — the characteristic can be present).
+- GATT dump now logs the live connection state and warns when the tree is served
+  from BlueZ cache after the link dropped.
+
 ## 0.1.0
 
 - Initial release.

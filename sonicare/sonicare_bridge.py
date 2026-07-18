@@ -92,7 +92,13 @@ class HomeAssistant:
 
 async def dump_gatt(client: BleakClient) -> None:
     """Log the full GATT tree to help identify Sonicare-specific characteristics."""
-    _LOGGER.info("---- GATT dump ----")
+    _LOGGER.info("---- GATT dump (connected=%s) ----", client.is_connected)
+    if not client.is_connected:
+        _LOGGER.warning(
+            "Link already dropped — the service tree below is from BlueZ cache and "
+            "per-characteristic reads will fail. Keep the handle awake (hold its "
+            "button / leave it on the charger) so it stays connected long enough."
+        )
     for service in client.services:
         _LOGGER.info("Service %s (%s)", service.uuid, service.description)
         for char in service.characteristics:
@@ -109,18 +115,43 @@ async def dump_gatt(client: BleakClient) -> None:
     _LOGGER.info("---- end GATT dump ----")
 
 
+def _has_char(client: BleakClient, uuid: str) -> bool:
+    return any(
+        char.uuid.lower() == uuid.lower()
+        for service in client.services
+        for char in service.characteristics
+    )
+
+
 async def read_battery(device: BLEDevice) -> int | None:
-    """Connect and read the standard Battery Service level, if available."""
+    """Connect and read the standard Battery Service level, if available.
+
+    Sonicare handles tend to accept a connection, allow service discovery, then
+    drop the link almost immediately, so we read the battery first (while the
+    connection is freshest) and only then do the optional GATT dump.
+    """
     client = await establish_connection(BleakClient, device, device.address)
     try:
+        _LOGGER.info("Connected=%s to %s", client.is_connected, device.address)
+
+        battery: int | None = None
+        if not _has_char(client, BATTERY_LEVEL_UUID):
+            # Absent characteristic — genuinely unsupported on this model.
+            _LOGGER.info("No standard Battery Level characteristic (0x2A19) on this model")
+        else:
+            try:
+                raw = await client.read_gatt_char(BATTERY_LEVEL_UUID)
+                battery = int(raw[0])
+            except Exception as err:  # noqa: BLE001 - link may have dropped after discovery
+                _LOGGER.warning(
+                    "Battery characteristic present but read failed "
+                    "(handle likely disconnected right after discovery): %s",
+                    err,
+                )
+
         if CONFIG.debug_gatt_dump:
             await dump_gatt(client)
-        try:
-            raw = await client.read_gatt_char(BATTERY_LEVEL_UUID)
-        except Exception:  # noqa: BLE001 - characteristic may be absent
-            _LOGGER.info("Standard Battery Level characteristic not available on this model")
-            return None
-        return int(raw[0])
+        return battery
     finally:
         await client.disconnect()
 

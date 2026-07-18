@@ -1,5 +1,5 @@
 name: Philips Sonicare BLE Bridge
-version: "0.1.0"
+version: "0.1.1"
 slug: sonicare
 description: >-
   Connects a Philips Sonicare toothbrush over Bluetooth LE and pushes presence,
